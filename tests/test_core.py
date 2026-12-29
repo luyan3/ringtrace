@@ -71,6 +71,61 @@ def test_missing_mode_flag():
     assert doubled.group_index is None
 
 
+def test_two_intervals_split_without_a_reliable_reference():
+    x, y = demo_scan()
+    window = (x >= 1535) & (x <= 1558)
+    y[np.abs(x - 1550) < 0.5] = -3.4
+    report = analyze(x[window], y[window], radius_um=RADIUS_UM)
+    assert len(report.resonances) == 3
+    assert all(not line.flags for line in report.resonances)
+    assert not report.rejected
+    first, second = report.spacings
+    assert first.spacing_ghz == pytest.approx(FSR_GHZ, rel=1e-4)
+    assert second.spacing_ghz == pytest.approx(2 * FSR_GHZ, rel=1e-4)
+    for gap in report.spacings:
+        assert gap.flags == ("ambiguous_spacing",)
+        assert gap.group_index is None
+
+
+@pytest.mark.parametrize("stop,expected", [(1546, 1), (1552, 2)])
+def test_short_regular_scan_preserves_spacings(stop, expected):
+    x, y = demo_scan()
+    window = (x >= 1535) & (x <= stop)
+    report = analyze(x[window], y[window], radius_um=RADIUS_UM)
+    assert len(report.spacings) == expected
+    for gap in report.spacings:
+        assert not gap.flags
+        assert gap.group_index == pytest.approx(GROUP_INDEX, rel=1e-4)
+
+
+@pytest.mark.parametrize("depth,threshold", [(0.005, 0.0025), (0.0002, 0.0001)])
+def test_shallow_notch_inside_optimizer_bounds(depth, threshold):
+    x = np.linspace(1549.7, 1550.3, 1001)
+    offset = c / x - c / 1550
+    deficit = (1 - 10 ** (-depth / 10)) / (1 + (2 * offset / 4) ** 2)
+    (line,) = analyze(x, 10 * np.log10(1 - deficit), min_depth_db=threshold).resonances
+    assert line.extinction_db == pytest.approx(depth, rel=1e-5)
+    assert line.linewidth_ghz == pytest.approx(4.0, rel=1e-5)
+    assert not line.flags
+
+
+@pytest.mark.parametrize("radius", [5e-324, 1e-320, 1e308])
+def test_impossible_round_trip_conversion(radius):
+    with pytest.raises(ValueError, match="numerical range"):
+        analyze(*single(), radius_um=radius)
+    with pytest.raises(ValueError, match="numerical range"):
+        analyze(*single(), length_um=radius)
+    with pytest.raises(ValueError, match="numerical range"):
+        demo_scan(radius_um=radius)
+
+
+@pytest.mark.parametrize("scale", [1e-300, 1e300])
+def test_impossible_frequency_conversion(scale):
+    x, y = single()
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="frequency range"):
+        analyze(x * scale, y)
+
+
 def test_irregular_grid_with_spike_and_repeats():
     x, y = single()
     y += np.random.default_rng(45).normal(0, 0.03, len(y))
@@ -116,6 +171,12 @@ def test_jacobian_matches_numerical_difference():
         {"radius_um": 10, "length_um": 65},
         {"min_depth_db": np.nan},
         {"min_depth_db": -1},
+        {"min_depth_db": 0},
+        {"min_depth_db": 5e-324},
+        {"min_depth_db": 0.00009999},
+        {"min_depth_db": 65},
+        {"min_depth_db": np.inf},
+        {"min_depth_db": True},
     ],
 )
 def test_invalid_options(options):

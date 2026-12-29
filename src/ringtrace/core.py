@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from itertools import pairwise
-from math import pi
+from math import isfinite, pi
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -13,6 +13,28 @@ from scipy.signal import find_peaks
 from scipy.stats import median_abs_deviation
 
 Array = NDArray[np.float64]
+MIN_DEPTH_DB = 1e-4  # Numerical scale floor of the robust fit.
+MAX_EXTINCTION_DB = 65.0
+
+
+def _validate_min_depth(value: float) -> None:
+    if isinstance(value, (bool, np.bool_)) or not MIN_DEPTH_DB <= value < MAX_EXTINCTION_DB:
+        raise ValueError("min_depth_db must be at least 0.0001 and less than 65 dB")
+
+
+def _round_trip_um(radius_um, length_um):
+    if radius_um is not None and length_um is not None:
+        raise ValueError("give only one of radius_um and length_um")
+    if radius_um is None and length_um is None:
+        return None
+    size = radius_um if radius_um is not None else length_um
+    if isinstance(size, (bool, np.bool_)) or not (isfinite(size) and size > 0):
+        raise ValueError("round-trip length must be finite and positive")
+    length = float(size) * (2 * pi if radius_um is not None else 1)
+    # A strictly positive input can still overflow the nm or GHz conversion.
+    if not (0 < c / (length * 1000) < float("inf")):
+        raise ValueError("round-trip length is outside the numerical range")
+    return length
 
 
 @dataclass(frozen=True)
@@ -92,6 +114,14 @@ def _prepare(wavelength_nm: ArrayLike, power_db: ArrayLike) -> tuple[Array, Arra
         y = np.add.reduceat(y, starts) / counts
     if len(x) < 15:
         raise ValueError("at least 15 distinct wavelengths are required")
+    # Frequency and frequency squared enter both the fit and the pm conversion.
+    with np.errstate(over="ignore", under="ignore"):
+        frequencies = c / x
+        squared = frequencies**2
+    if not (np.isfinite(squared).all() and np.all(squared > 0)):
+        raise ValueError("wavelengths outside the numerical frequency range")
+    if np.any(frequencies[1:] >= frequencies[:-1]):
+        raise ValueError("distinct wavelengths must map to distinct frequencies")
     return x, y
 
 
@@ -136,7 +166,9 @@ def _fit_line(x, y, idx, scale, depth, noise, min_depth):
     ref = c / x[idx]
     z = (c / x - ref) / scale
     initial = [0.0, 1.0, min(depth, 60), y[idx] + depth, 0.0]
-    bounds = ([-0.8, 0.12, 0.01, -np.inf, -np.inf], [0.8, 4, 65, np.inf, np.inf])
+    # Keep every supported detection threshold inside the fit's search domain.
+    minimum = min(0.01, min_depth / 2)
+    bounds = ([-0.8, 0.12, minimum, -np.inf, -np.inf], [0.8, 4, MAX_EXTINCTION_DB, np.inf, np.inf])
 
     def solve(p, u, data, loss):
         return least_squares(
@@ -145,7 +177,7 @@ def _fit_line(x, y, idx, scale, depth, noise, min_depth):
             jac=lambda a: _jacobian(u, *a),
             bounds=bounds,
             loss=loss,
-            f_scale=max(noise, 1e-4),
+            f_scale=max(noise, MIN_DEPTH_DB),
             max_nfev=250,
         )
 
@@ -212,7 +244,12 @@ def _fit_line(x, y, idx, scale, depth, noise, min_depth):
 def _spacings(lines, rejected, length_um):
     pairs = list(pairwise(lines))
     gaps = [c / left.center_nm - c / right.center_nm for left, right in pairs]
-    median = np.median(gaps) if len(gaps) >= 3 else None
+    if any(not isfinite(gap) or gap <= 0 for gap in gaps):
+        raise ValueError("fitted centers must have distinct, ordered optical frequencies")
+    median = np.median(gaps) if len(gaps) >= 2 else None
+    # With three lines, neither interval can establish the expected FSR.
+    # Evaluate the symmetric deviation once to flag both or neither.
+    ambiguous = len(gaps) == 2 and abs(gaps[0] - gaps[1]) > 0.24 * median
     for (left, right), gap in zip(pairs, gaps):
         a, b = left.center_nm, right.center_nm
         flags = []
@@ -220,9 +257,15 @@ def _spacings(lines, rejected, length_um):
             flags.append("review_fit")
         if any(a < item.candidate_nm < b for item in rejected):
             flags.append("rejected_between")
-        if median is not None and abs(gap / median - 1) > 0.12:
+        if ambiguous:
+            flags.append("ambiguous_spacing")
+        elif len(gaps) >= 3 and abs(gap / median - 1) > 0.12:
             flags.append("irregular_spacing")
-        ng = c / (gap * length_um * 1000) if length_um and not flags else None
+        ng = None
+        if length_um is not None and not flags:
+            ng = (c / (length_um * 1000)) / gap
+            if not isfinite(ng) or ng <= 0:
+                raise ValueError("group index outside the numerical range")
         yield Spacing(a, b, b - a, gap, ng, tuple(flags))
 
 
@@ -239,14 +282,8 @@ def analyze(
     Pass the centerline radius of a circular ring or the total round-trip length
     for a racetrack to estimate group index. An empty scan result is valid.
     """
-    if radius_um is not None and length_um is not None:
-        raise ValueError("give only one of radius_um and length_um")
-    if radius_um is not None:
-        length_um = 2 * pi * radius_um
-    if length_um is not None and not (np.isfinite(length_um) and length_um > 0):
-        raise ValueError("round-trip length must be finite and positive")
-    if not (np.isfinite(min_depth_db) and min_depth_db > 0):
-        raise ValueError("min_depth_db must be finite and positive")
+    length_um = _round_trip_um(radius_um, length_um)
+    _validate_min_depth(min_depth_db)
     x, y = _prepare(wavelength_nm, power_db)
     noise = float(median_abs_deviation(np.diff(y), scale="normal") / np.sqrt(2))
     threshold = max(min_depth_db, 6 * noise)

@@ -77,6 +77,57 @@ def test_reject_ambiguous_identifiers(tmp_path):
         analyze_batch(manifest, tmp_path, tmp_path / "summary.csv")
 
 
+@pytest.mark.parametrize(
+    "line,reason",
+    [
+        ("R10000G180,ring,20000,180", "radius_nm conflicts"),
+        ("R10000G180,ring,10000,120", "gap_nm conflicts"),
+        ("r10000g180,ring,10001,", "radius_nm conflicts"),
+        ("R10000G0,ring,10000,", "gap_nm conflicts"),
+        ("R10000G180,reference,,", "cannot be a reference"),
+        ("REF_HI,ring,10000,180", "cannot be a ring"),
+    ],
+)
+def test_conflicting_picoupon_metadata_stops_batch(tmp_path, line, reason):
+    manifest = tmp_path / "devices.csv"
+    manifest.write_text("device_id,kind,radius_nm,gap_nm\n" + line + "\n")
+    out = tmp_path / "summary.csv"
+    with pytest.raises(ValueError, match=reason):
+        analyze_batch(manifest, tmp_path, out)
+    assert not out.exists()
+
+
+def test_optional_gap_column_and_custom_ids(tmp_path):
+    manifest = manifest_at(tmp_path / "devices.csv", "R10000G180,ring,10000\na2,ring,15000\n")
+    rows = analyze_batch(manifest, tmp_path, tmp_path / "summary.csv")
+    assert list(rows) == ["R10000G180", "a2"]
+    assert all(row.state == "missing" for row in rows.values())
+
+
+def test_ambiguous_intervals_suppress_medians_but_keep_q(tmp_path):
+    manifest = manifest_at(tmp_path / "devices.csv", "R15000G180,ring,15000\n")
+    x, y = demo_scan()
+    window = (x >= 1535) & (x <= 1558)
+    y[np.abs(x - 1550) < 0.5] = -3.4
+    write_scan(tmp_path / "R15000G180.csv", x[window], y[window])
+    rows = analyze_batch(manifest, tmp_path, tmp_path / "summary.csv")
+    row = rows["R15000G180"]
+    assert row.state == "flagged"
+    assert row.notes == "ambiguous_spacing"
+    assert row.valid_pairs == 0 and row.clean == 3
+    assert row.median_loaded_q is not None
+    assert row.median_spacing_ghz is None and row.median_group_index is None
+
+
+@pytest.mark.parametrize("depth", [0.0, 1e-320, 65, float("nan")])
+def test_batch_depth_validated_before_reading_scans(tmp_path, depth):
+    manifest = manifest_at(tmp_path / "devices.csv", "a,ring,15000\n")
+    out = tmp_path / "summary.csv"
+    with pytest.raises(ValueError, match="min_depth_db"):
+        analyze_batch(manifest, tmp_path, out, min_depth_db=depth)
+    assert not out.exists()
+
+
 def test_refuse_symlink(tmp_path, monkeypatch):
     manifest = manifest_at(tmp_path / "devices.csv", "a,ring,6000\n")
     scans = tmp_path / "scans"

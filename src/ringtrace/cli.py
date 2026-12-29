@@ -16,7 +16,8 @@ def main(argv=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-o", "--out", required=True, type=Path, help="new report directory")
     common.add_argument("--pdf", action="store_true", help="one PDF page per fitted notch")
-    common.add_argument("--min-depth-db", type=float, default=0.8, help="default 0.8 dB")
+    depth_help = "minimum depth in [0.0001, 65) dB, default 0.8"
+    common.add_argument("--min-depth-db", type=float, default=0.8, help=depth_help)
     commands.add_parser("demo", parents=[common], help="generate and fit a synthetic scan")
     fit = commands.add_parser("fit", parents=[common], help="read a through-port power CSV")
     fit.add_argument("input", type=Path)
@@ -24,7 +25,7 @@ def main(argv=None):
     batch.add_argument("manifest", type=Path, help="PICoupon devices.csv")
     batch.add_argument("scans", type=Path, help="directory containing <device_id>.csv files")
     batch.add_argument("-o", "--out", type=Path, required=True, help="new summary CSV file")
-    batch.add_argument("--min-depth-db", type=float, default=0.8, help="default 0.8 dB")
+    batch.add_argument("--min-depth-db", type=float, default=0.8, help=depth_help)
     batch.add_argument("--synthetic", action="store_true", help="mark all scans as synthetic")
     for command in (fit, batch):
         command.add_argument("--wavelength-column", default="wavelength_nm")

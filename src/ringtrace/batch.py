@@ -3,11 +3,10 @@
 import csv
 import re
 from dataclasses import asdict, dataclass, fields
-from math import isfinite
 from pathlib import Path
 from statistics import median
 
-from .core import analyze
+from .core import _validate_min_depth, analyze
 from .io import read_scan
 
 
@@ -52,16 +51,26 @@ def read_manifest(path: str | Path) -> list[Device]:
                 raise ValueError(f"duplicate device_id on manifest line {reader.line_num}")
             seen.add(name.casefold())
             kind = record["kind"]
+            encoded = re.fullmatch(r"R([0-9]+)G([0-9]+)", name.upper())
             if kind == "reference":
+                if encoded:
+                    raise ValueError(f"ring ID {name} cannot be a reference")
                 devices.append(Device(name, kind, None, None))
                 continue
             if kind != "ring":
                 raise ValueError(f"unknown device kind on manifest line {reader.line_num}")
+            if name.upper() in {"REF_LO", "REF_HI"}:
+                raise ValueError(f"reference ID {name} cannot be a ring")
             radius, gap = record["radius_nm"] or "", record.get("gap_nm") or ""
             if not re.fullmatch(r"[1-9][0-9]{0,9}", radius):
                 raise ValueError(f"expected a positive integer radius_nm for {name}")
             if gap and not re.fullmatch(r"[1-9][0-9]{0,9}", gap):
                 raise ValueError(f"expected a positive integer gap_nm for {name}")
+            if encoded:
+                if encoded[1] != radius:
+                    raise ValueError(f"radius_nm conflicts with device_id {name}")
+                if encoded[2].startswith("0") or (gap and encoded[2] != gap):
+                    raise ValueError(f"gap_nm conflicts with device_id {name}")
             devices.append(Device(name, kind, int(radius), int(gap) if gap else None))
     if not devices:
         raise ValueError("device manifest is empty")
@@ -116,8 +125,7 @@ def analyze_batch(
     synthetic: bool = False,
 ) -> dict[str, Summary]:
     """Write one summary per manifest row and return summaries keyed by device ID."""
-    if not (isfinite(min_depth_db) and min_depth_db > 0):
-        raise ValueError("min_depth_db must be finite and positive")
+    _validate_min_depth(min_depth_db)
     if wavelength_column == power_column:
         raise ValueError("choose two different input columns")
     devices = read_manifest(manifest)

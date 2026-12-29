@@ -74,3 +74,12 @@ def test_no_overwrite(tmp_path):
         main(["demo", "-o", str(tmp_path)])
     assert error.value.code == 2
     assert marker.read_text() == "keep"
+
+
+def test_depth_underflow_is_an_input_error(tmp_path, capsys):
+    output = tmp_path / "demo"
+    with pytest.raises(SystemExit) as exc:
+        main(["demo", "--min-depth-db", "1e-999", "-o", str(output)])
+    assert exc.value.code == 2
+    assert "min_depth_db" in capsys.readouterr().err
+    assert not output.exists()

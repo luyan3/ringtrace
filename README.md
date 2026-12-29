@@ -36,7 +36,7 @@ ringtrace fit sweep.csv -o run2 --wavelength-column "Lambda (nm)" --power-column
 ```
 
 * For a circle, pass `--radius-um` measured at the centerline. For a racetrack, pass the **full round-trip length** with `--length-um`. Omit both to skip group index.
-* Set `--min-depth-db 0.4` to search for weaker notches. The default is 0.8 dB. The detector raises its prominence threshold to at least six estimated noise standard deviations.
+* Set `--min-depth-db 0.4` to search for weaker notches. The default is 0.8 dB. The accepted range is **0.0001 ≤ threshold < 65 dB**, based on the solver's numerical scale and fitted extinction limit. The detector also requires prominence of at least six estimated noise standard deviations. Detectability depends on the instrument and signal quality.
 * CSV input is UTF-8 with a header, comma delimiters and decimal points. Extra columns are ignored. RingTrace sorts samples and averages exact wavelength repeats in dB. Analyze forward and reverse sweeps separately if the device drifts or has hysteresis.
 
 | Output | Inspect |
@@ -53,6 +53,8 @@ A scan with no detected lines produces a valid empty report. Look for a header-o
 ## Analyze a PICoupon sweep
 
 Place one CSV per ring in `scans/`, named after the device ID, e.g. `R6000G120.csv`. Run `ringtrace batch devices.csv scans -o summary.csv` with PICoupon's manifest. The command reads the **centerline radius in nm** and preserves the gap as metadata. The Python equivalent is `analyze_batch("devices.csv", "scans", "summary.csv")`.
+
+For IDs of the form `R<radius>G<gap>`, the encoded dimensions must match `radius_nm` and, if supplied, `gap_nm`. For example, `R10000G180` requires a radius of 10,000 nm and any recorded gap must be 180 nm. A conflicting row stops the batch before it writes a summary. The names `REF_LO` and `REF_HI` are reserved for references. Custom names such as `chip_A2` are also supported, with geometry taken from the columns.
 
 Try the [bundled manifest](examples/devices.csv) or point the demo at a sibling PICoupon checkout.
 
@@ -101,8 +103,16 @@ The symmetric single-line model works best for isolated, well-resolved dips. Avo
 
 1. Inspect the complete sweep for plausible mode spacing. Detection uses a three-sample median filter and a noise estimate from the median absolute deviation of adjacent dB differences. The fit uses the unsmoothed samples after duplicate handling.
 2. Open the detailed PDF. A constrained soft-L1 fit identifies outliers above five robust noise scales. A least-squares refit on retained samples reports the inlier RMS. Curved or split residuals merit investigation even when flags are empty.
-3. Check `flags`. A fitted line stays visible if its sampling, baseline, residuals, outlier fraction or uncertainty warrant review. Spacing flags suppress the group index if either line is flagged or a rejected candidate lies between them. With at least three intervals, deviations above 12% of the median frequency spacing also trigger review.
+3. Check `flags`. A fitted line stays visible if its sampling, baseline, residuals, outlier fraction or uncertainty warrant review. Spacing flags suppress the group index if either line is flagged or a rejected candidate lies between them. The consistency check below can also flag a spacing.
 4. Treat `center_se_pm` and `loaded_q_se` as local, conditional one-standard-error estimates. They use the Jacobian of the final least-squares fit and assume independent noise of constant variance in dB. They exclude wavelength calibration, sampling bias, model mismatch and detection uncertainty. Constrained or ill-conditioned fits can have missing standard errors.
+
+| Number of adjacent intervals | Frequency-spacing consistency check |
+| --- | --- |
+| One | There is no independent spacing to compare. Confirm consecutive mode order before interpreting the group index. |
+| Two | If each interval differs by more than 12% from their shared median, both receive `ambiguous_spacing`. Neither can establish the expected spacing. |
+| Three or more | Each interval more than 12% from the median receives `irregular_spacing`. |
+
+For example, three fitted lines with spacings of 766 and 1,532 GHz might include a missed mode. Both intervals remain visible in `spacing.csv`, with group indices blank. The batch summary retains loaded Q for clean lines and withholds both spacing and group-index medians. These checks cannot detect every missed mode, especially if every other resonance is absent.
 
 ## Reproduce the checks
 
