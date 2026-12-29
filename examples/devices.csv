@@ -1,0 +1,6 @@
+device_id,kind,radius_nm,gap_nm
+REF_LO,reference,,
+R6000G120,ring,6000,120
+R10000G180,ring,10000,180
+R14000G240,ring,14000,240
+REF_HI,reference,,

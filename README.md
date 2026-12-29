@@ -1,0 +1,128 @@
+# RingTrace
+
+**Measure loaded Q from a silicon microring sweep.** Start with a through-port CSV and inspect each fit, its residuals and the spacings between resonances. Runs locally from Python or the command line.
+
+硅光微环透射谱分析工具。从 CSV 提取谐振波长、线宽、加载 Q 值和相邻模间距，给定环长可估算群折射率。[中文使用指南](docs/zh-CN.md)
+
+![RingTrace example with seven synthetic resonances, one normalized power fit and loaded Q versus wavelength](docs/demo.png)
+
+## Try the synthetic chip
+
+From the repository root, in a Python 3.10+ environment, run
+
+```sh
+python -m pip install .
+ringtrace demo -o demo --pdf
+```
+
+Open [the overview](docs/demo.png) or your newly generated `demo/report.png`. The demo simulates a 15 µm radius all-pass ring with a known group index of 4.15. The 2 pm sweep includes a curved baseline, weak ripple, Gaussian noise in dB and isolated spikes. The default seed gives seven fitted resonances, median loaded Q around **48,000** and median mode spacing around **766.48 GHz**. All data in this example are synthetic.
+
+## Bring a scan
+
+Export vacuum wavelength in **nm** and through-port power in **dB**. Power in dBm with a stable input reference works too. For positive linear power ratios, first compute `10 * log10(power_ratio)`. A positive insertion-loss trace needs its sign reversed so resonances point down.
+
+```csv
+wavelength_nm,power_db
+1549.996,-12.122
+1549.998,-13.887
+1550.000,-14.694
+```
+
+The rows illustrate the format. Supply a full sweep including both shoulders of each notch. Use a **new output directory** for each run.
+
+```sh
+ringtrace fit demo/demo.csv -o report --radius-um 15 --pdf
+ringtrace fit sweep.csv -o run2 --wavelength-column "Lambda (nm)" --power-column "Through (dBm)" --length-um 132.5
+```
+
+* For a circle, pass `--radius-um` measured at the centerline. For a racetrack, pass the **full round-trip length** with `--length-um`. Omit both to skip group index.
+* Set `--min-depth-db 0.4` to search for weaker notches. The default is 0.8 dB. The detector raises its prominence threshold to at least six estimated noise standard deviations.
+* CSV input is UTF-8 with a header, comma delimiters and decimal points. Extra columns are ignored. RingTrace sorts samples and averages exact wavelength repeats in dB. Analyze forward and reverse sweeps separately if the device drifts or has hysteresis.
+
+| Output | Inspect |
+| --- | --- |
+| `report.png` | Scan, representative fit and Q trend. Summary medians omit flagged records |
+| `resonances.csv` | Center, linewidth in GHz and pm, loaded Q, extinction, standard errors, baseline, fit window and flags |
+| `spacing.csv` | Adjacent center spacing in nm and GHz, optional group index and flags |
+| `analysis.json` | All records, rejected candidates, acquisition range, noise estimate and detection threshold |
+| `fits.pdf` | With `--pdf` and at least one fit, every fitted notch and all its residuals |
+| `demo.csv` | Synthetic input written by the demo command |
+
+A scan with no detected lines produces a valid empty report. Look for a header-only `resonances.csv` or an empty `resonances` array in the JSON.
+
+## Analyze a PICoupon sweep
+
+Place one CSV per ring in `scans/`, named after the device ID, e.g. `R6000G120.csv`. Run `ringtrace batch devices.csv scans -o summary.csv` with PICoupon's manifest. The command reads the **centerline radius in nm** and preserves the gap as metadata. The Python equivalent is `analyze_batch("devices.csv", "scans", "summary.csv")`.
+
+Try the [bundled manifest](examples/devices.csv) or point the demo at a sibling PICoupon checkout.
+
+```sh
+python examples/picoupon_demo.py -o coupon-demo
+python examples/picoupon_demo.py -o full-demo --manifest ../picoupon/docs/devices.csv
+```
+
+The demo computes the resonance spacing from each radius with $n_g=4.15$. Radii of 6, 10 and 14 µm give about 1916, 1150 and 821 GHz. Coupling and noise are identical at a fixed radius across all gaps. These scans test the workflow without modeling how a fabricated gap affects coupling.
+
+Each manifest row gets a state in `summary.csv` — `reference`, `missing`, `error`, `no_fit`, `flagged` or `ok`. Medians include only unflagged lines and intervals. One valid line can give Q with no spacing. Invalid scans yield an `error` row and exit status 1 after other devices are processed. Manifest errors stop the batch. Use `--synthetic` to label a batch of simulated scans. Scan filenames must be plain device IDs with a CSV extension. Symlinks and duplicate IDs are refused.
+
+## Python API
+
+```python
+from ringtrace import analyze, demo_scan, read_scan, write_report
+
+x, y = demo_scan(seed=7)  # or read_scan("sweep.csv")
+result = analyze(x, y, radius_um=15)
+
+for line in result.resonances:
+    if not line.flags:
+        print(f"{line.center_nm:.5f} nm   Q = {line.loaded_q:,.0f}")
+        window = (x >= line.fit_start_nm) & (x <= line.fit_stop_nm)
+        residual_db = y[window] - line.predict_db(x[window])
+
+# To analyze and save the same synthetic scan in one call
+write_report("my-run", x, y, radius_um=15, synthetic=True, pdf=True)
+```
+
+## What the fit measures
+
+Each isolated line is modeled in optical frequency $f=c/\lambda$. A linear baseline in dB absorbs a local slope. With $u=2(f-f_0)/\Gamma$ and extinction $E$ in dB, the model is
+
+$$
+P_{\rm dB}(f)=b_0+b_1(f-f_0)+10\log_{10}\left(\frac{10^{-E/10}+u^2}{1+u^2}\right).
+$$
+
+$\Gamma$ is the full width at half of the **linear power deficit**. At a shallow notch, taking half of the dB depth can bias the linewidth. Loaded quality factor is $Q_L=f_0/\Gamma$. The pm linewidth uses the wavelengths at both half-depth frequencies.
+
+**Spacing becomes FSR only for consecutive orders in the same mode family.** Under that assumption, the effective group index averaged across a pair is approximately $n_g=c/(L|f_{i+1}-f_i|)$, with round-trip length $L$. Missed modes, polarization families, strong dispersion and doublets can invalidate that interpretation. The automatic checks cannot establish mode identity.
+
+The symmetric single-line model works best for isolated, well-resolved dips. Avoid extracting intrinsic Q or assigning undercoupling versus overcoupling from these power fits alone. Backscattering, thermal distortion, detector clipping, instrument broadening and a strongly varying baseline require additional modeling or measurements.
+
+### How to review a result
+
+1. Inspect the complete sweep for plausible mode spacing. Detection uses a three-sample median filter and a noise estimate from the median absolute deviation of adjacent dB differences. The fit uses the unsmoothed samples after duplicate handling.
+2. Open the detailed PDF. A constrained soft-L1 fit identifies outliers above five robust noise scales. A least-squares refit on retained samples reports the inlier RMS. Curved or split residuals merit investigation even when flags are empty.
+3. Check `flags`. A fitted line stays visible if its sampling, baseline, residuals, outlier fraction or uncertainty warrant review. Spacing flags suppress the group index if either line is flagged or a rejected candidate lies between them. With at least three intervals, deviations above 12% of the median frequency spacing also trigger review.
+4. Treat `center_se_pm` and `loaded_q_se` as local, conditional one-standard-error estimates. They use the Jacobian of the final least-squares fit and assume independent noise of constant variance in dB. They exclude wavelength calibration, sampling bias, model mismatch and detection uncertainty. Constrained or ill-conditioned fits can have missing standard errors.
+
+## Reproduce the checks
+
+```sh
+python -m pip install ".[test]"
+python -m pytest
+python benchmarks/recovery.py
+```
+
+The [benchmark](benchmarks/recovery.py) varies noise and spikes over 100 seeds while holding the wavelength grid and all-pass device fixed. It compares the local Lorentzian fits to the known resonances of an [all-pass transfer function](src/ringtrace/demo.py). One run recovered **700 of 700** simulated lines, with zero extra unflagged fits. One of 600 intervals was withheld because a rejected candidate fell between the lines.
+
+| Absolute error in this simulation | Median | 95th percentile |
+| --- | ---: | ---: |
+| Center (pm) | 0.0103 | 0.0388 |
+| Loaded Q (%) | 0.181 | 0.538 |
+| Group index | 0.0000106 | 0.0000342 |
+
+These figures describe repeatability under the chosen noise model. Experimental accuracy depends on the instrument and device.
+
+## Further reading
+
+* Bogaerts et al., [Silicon microring resonators](https://doi.org/10.1002/lpor.201100017), *Laser & Photonics Reviews* 6, 47–73 (2012). All-pass response, linewidth, FSR and group index.
+* McKinnon et al., [Extracting coupling and loss coefficients from a ring resonator](https://doi.org/10.1364/OE.17.018971), *Optics Express* 17 (2009). Ambiguities in assigning coupling and round-trip loss.

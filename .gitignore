@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+demo/
+coupon-demo/
+full-demo/
+report/
+.coverage
+.DS_Store
