@@ -1,5 +1,7 @@
 # RingTrace
 
+**[Inspect the interactive demo · 逐峰查看模拟光谱](https://luyan3.github.io/ringtrace/)**
+
 **Measure loaded Q from a silicon microring sweep.** Start with a through-port CSV and inspect each fit, its residuals and the spacings between resonances. Runs locally from Python or the command line.
 
 硅光微环透射谱分析工具。从 CSV 提取谐振波长、线宽、加载 Q 值和相邻模间距，给定环长可估算群折射率。[中文使用指南](docs/zh-CN.md)
@@ -16,6 +18,8 @@ ringtrace demo -o demo --pdf
 ```
 
 Open [the overview](docs/demo.png) or your newly generated `demo/report.png`. The demo simulates a 15 µm radius all-pass ring with a known group index of 4.15. The 2 pm sweep includes a curved baseline, weak ripple, Gaussian noise in dB and isolated spikes. The default seed gives seven fitted resonances, median loaded Q around **48,000** and median mode spacing around **766.48 GHz**. All data in this example are synthetic.
+
+Open [docs/index.html](docs/index.html) locally to inspect the seven fitted lines and their residuals. To regenerate the viewer data from the demo above, run `python examples/pages_data.py demo` from the repository root. The browser displays precomputed results. Fit new measurements with Python.
 
 ## Bring a scan
 

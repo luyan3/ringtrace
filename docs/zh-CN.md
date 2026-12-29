@@ -2,9 +2,11 @@
 
 用微环直通端的扫波长透射谱，提取每个谐振谷的中心波长、线宽、消光比和加载 Q 值。已知环长并确认模式归属后，可用相邻谐振频率间距估算群折射率。
 
-[English README](../README.md) · [模拟谱示例](demo.png) · [数值验证](../benchmarks/recovery.py)
+[在线查看模拟谱](https://luyan3.github.io/ringtrace/) · [English README](../README.md) · [模拟谱总览](demo.png) · [数值验证](../benchmarks/recovery.py)
 
 ## 从模拟谱开始
+
+双击项目中的 `docs/index.html` 也能离线逐峰查看预先计算好的结果。网页不会上传或拟合自己的数据。需要分析实测光谱时，使用下方的 Python 命令。
 
 准备 Python 3.10 或更高版本，在仓库目录运行以下命令。
 
