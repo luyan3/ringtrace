@@ -51,7 +51,13 @@ ringtrace fit racetrack.csv -o report2 --length-um 132.5 --wavelength-column "�
 
 ## 批量分析 PICoupon 器件
 
-将每个微环的谱按器件编号命名，例如 `scans/R6000G120.csv`，配合 PICoupon 生成的 `devices.csv` 清单运行 `ringtrace batch devices.csv scans -o summary.csv`。程序从 `radius_nm` 读取环中心线半径，保留间隙字段。模拟谱批处理可加 `--synthetic` 标记。
+每张测试片单独建一个光谱目录。假设 PICoupon 生成的清单在 `demo/devices.csv`，就在同一目录下新建 `scans/`，将光谱按器件编号保存，例如 `demo/scans/R10000G180.csv`。在 `demo/` 的上一级目录运行
+
+```sh
+ringtrace batch demo/devices.csv demo/scans -o demo/summary.csv
+```
+
+波导宽度为 450 nm 和 500 nm 的两张片上都可能有 `R10000G180`。如果共用光谱目录，第二张片还没测，也可能读到第一张片的光谱并显示 `ok`。分开存放后，第二张片的目录里缺少这条谱时会显示 `missing`。程序从 `radius_nm` 读取环中心线半径，保留间隙字段。模拟谱批处理可加 `--synthetic` 标记。
 
 编号采用 `R<半径>G<间隙>` 时，程序会核对半径和已填写的间隙。例如 `R10000G180` 要求 `radius_nm` 为 10000，若填写 `gap_nm` 则应为 180，单位均为 nm。编号与清单冲突会终止批处理，避免用错半径。`REF_LO` 和 `REF_HI` 保留给参考波导。自定义编号如 `chip_A2` 也可使用，几何参数取自清单列。
 

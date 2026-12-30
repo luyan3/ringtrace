@@ -65,7 +65,13 @@ A scan with no detected lines produces a valid empty report. Look for a header-o
 
 ## Analyze a PICoupon sweep
 
-Place one CSV per ring in `scans/`, named after the device ID, e.g. `R6000G120.csv`. Run `ringtrace batch devices.csv scans -o summary.csv` with PICoupon's manifest. The command reads the **centerline radius in nm** and preserves the gap as metadata. The Python equivalent is `analyze_batch("devices.csv", "scans", "summary.csv")`.
+Keep a separate scan directory for each coupon. For a PICoupon manifest at `demo/devices.csv`, create `demo/scans/` and save one CSV per measured ring, e.g. `demo/scans/R10000G180.csv`. Run the following command from the parent of `demo/`.
+
+```sh
+ringtrace batch demo/devices.csv demo/scans -o demo/summary.csv
+```
+
+The Python equivalent is `analyze_batch("demo/devices.csv", "demo/scans", "demo/summary.csv")`. RingTrace reads the **centerline radius in nm** and preserves the gap as metadata. The ID can [repeat across coupons](https://github.com/luyan3/picoupon/issues/1) even when waveguide widths differ. A shared scan directory can give an unmeasured device an `ok` row using another coupon's spectrum. With its own empty scan directory, that device gets `missing`.
 
 For IDs of the form `R<radius>G<gap>`, the encoded dimensions must match `radius_nm` and, if supplied, `gap_nm`. For example, `R10000G180` requires a radius of 10,000 nm and any recorded gap must be 180 nm. A conflicting row stops the batch before it writes a summary. The names `REF_LO` and `REF_HI` are reserved for references. Custom names such as `chip_A2` are also supported, with geometry taken from the columns.
 
