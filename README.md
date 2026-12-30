@@ -1,6 +1,6 @@
 # RingTrace
 
-[Explore the simulated spectrum](https://luyan3.github.io/ringtrace/) | [中文版](https://luyan3.github.io/ringtrace/?lang=zh) | [中文使用指南](docs/zh-CN.md)
+[Explore the simulated spectrum](https://luyan3.github.io/ringtrace/) | [中文版](https://luyan3.github.io/ringtrace/?lang=zh) | [中文使用指南](docs/zh-CN.md) · [8 photonics labs · 硅光实验手册](https://luyan3.github.io/mzi-studio/labs/#ringtrace)
 
 RingTrace fits the dips in a silicon microring transmission scan. Give it a through-port CSV and it reports each resonance's wavelength, linewidth, loaded Q and extinction. With a known round-trip length, it can also estimate group index from adjacent frequency spacings.
 
