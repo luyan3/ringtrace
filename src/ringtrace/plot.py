@@ -4,26 +4,38 @@ import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
-from matplotlib.patches import Ellipse
+from matplotlib.patches import Arc, Rectangle
 from matplotlib.ticker import MaxNLocator
 from scipy.constants import c
 
-INK = "#142c45"
-MUTED = "#516982"
-TEAL = "#007c7a"
-CORAL = "#d34d21"
-GRID = "#d9e3ea"
-PAPER = "#f7f9fb"
+INK = "#123f3e"
+MUTED = "#456a63"
+ACCENT = "#a51e51"
+GRID = "#bdd1c6"
+PAPER = "#fbfdf9"
+MINT = "#e2f2e9"
 
 
 def _sheet(label):
     fig = Figure(figsize=(13.2, 8.2), facecolor=PAPER)
+    fig.add_artist(Rectangle((0, 0.75), 1, 0.25, fc=MINT, ec="none", zorder=-1))
     # All-pass ring and bus, scaled to keep the circle round.
-    fig.add_artist(Ellipse((0.075, 0.94), 0.029, 0.029 * 13.2 / 8.2, ec=TEAL, lw=2.8, fill=False))
-    fig.add_artist(Line2D([0.052, 0.098], [0.907, 0.907], lw=2.8, color=TEAL))
-    fig.text(0.113, 0.915, "RingTrace", fontsize=26, color=INK, weight="bold")
-    fig.text(0.952, 0.929, label, ha="right", color=MUTED, fontsize=11, family="DejaVu Sans Mono")
-    fig.add_artist(Line2D([0.052, 0.952], [0.875, 0.875], lw=1, color=GRID))
+    for start, color in ((90, INK), (270, ACCENT)):
+        fig.add_artist(
+            Arc(
+                (0.073, 0.941),
+                0.029,
+                0.029 * 13.2 / 8.2,
+                theta1=start,
+                theta2=start + 180,
+                ec=color,
+                lw=2.8,
+            )
+        )
+    fig.add_artist(Line2D([0.052, 0.094], [0.909, 0.909], lw=2.8, color=ACCENT))
+    fig.text(0.104, 0.914, "RingTrace", fontsize=28, color=INK, family="DejaVu Serif")
+    fig.text(0.948, 0.929, label, ha="right", color=INK, fontsize=12)
+    fig.add_artist(Line2D([0.052, 0.948], [0.876, 0.876], lw=0.8, color=GRID))
     return fig
 
 
@@ -31,15 +43,15 @@ def _metrics(fig, values):
     for i, (label, value) in enumerate(values):
         xx = 0.055 + i * 0.23
         fig.text(xx, 0.83, label, color=MUTED, fontsize=11)
-        fig.text(xx, 0.777, value, color=INK, size=20, weight="bold")
+        fig.text(xx, 0.777, value, color=INK, size=19, family="DejaVu Serif")
 
 
 def _axes(fig, rect, title, xlabel, ylabel):
     ax = fig.add_axes(rect, facecolor=PAPER)
-    ax.set_title(title, loc="left", size=13, color=INK, weight="bold", pad=10)
+    ax.set_title(title, loc="left", size=14, color=INK, family="DejaVu Serif", pad=10)
     ax.set_xlabel(xlabel, color=MUTED, labelpad=5, size=11)
     ax.set_ylabel(ylabel, color=MUTED, labelpad=6, size=11)
-    ax.grid(axis="y", color=GRID, linewidth=0.7)
+    ax.grid(axis="y", color=GRID, linewidth=0.55)
     ax.set_axisbelow(True)
     ax.spines[["left", "top", "right"]].set_visible(False)
     ax.spines["bottom"].set_color(GRID)
@@ -69,25 +81,27 @@ def _normalized_fit(ax, x, y, line):
         (xx - line.center_nm) * 1000,
         normalized(xx, yy),
         "o",
-        ms=3.4,
-        color=TEAL,
-        alpha=0.74,
+        ms=3.8,
+        color=INK,
+        mec=PAPER,
+        mew=0.45,
+        zorder=3,
     )
     ax.plot(
         (fine - line.center_nm) * 1000,
         normalized(fine, line.predict_db(fine)),
-        color=INK,
-        lw=1.6,
+        color=ACCENT,
+        lw=2,
     )
     half = (1 + 10 ** (-line.extinction_db / 10)) / 2
     endpoints = c / (c / line.center_nm + np.array([0.5, -0.5]) * line.linewidth_ghz)
-    ax.plot((endpoints - line.center_nm) * 1000, [half] * 2, "|-", color=CORAL, lw=2, ms=10)
+    ax.plot((endpoints - line.center_nm) * 1000, [half] * 2, "|-", color=INK, lw=1.5, ms=9)
     ax.annotate(
         f"{line.linewidth_pm:.2f} pm",
         (0, half),
         xytext=(0, 6),
         textcoords="offset points",
-        color=CORAL,
+        color=INK,
         weight="bold",
         ha="center",
         bbox={"facecolor": PAPER, "edgecolor": "none", "pad": 1},
@@ -99,12 +113,12 @@ def _normalized_fit(ax, x, y, line):
 def _residuals(ax, x, y, line):
     xx, yy, _ = _window(x, y, line)
     ax.axhline(0, lw=1, color=MUTED)
-    ax.plot((xx - line.center_nm) * 1000, yy - line.predict_db(xx), "o", ms=3.4, color=TEAL)
+    ax.plot((xx - line.center_nm) * 1000, yy - line.predict_db(xx), "o", ms=3.4, color=INK)
 
 
 def plot_overview(path, x, y, report, synthetic):
-    label = "SYNTHETIC SCAN" if synthetic else "THROUGH-PORT SCAN"
-    fig = _sheet(f"{label}    /    {report.samples:,} SAMPLES")
+    label = "Synthetic through-port scan" if synthetic else "Through-port scan"
+    fig = _sheet(f"{label}, {report.samples:,} samples")
     lines = report.resonances
     clean = [line for line in lines if not line.flags]
     gaps = [item.spacing_ghz for item in report.spacings if not item.flags]
@@ -121,13 +135,13 @@ def plot_overview(path, x, y, report, synthetic):
     ax = _axes(
         fig, [0.103, 0.486, 0.84, 0.21], "Through-port spectrum", "Wavelength (nm)", "Power (dB)"
     )
-    ax.plot(x, y, lw=1.2, color=TEAL)
+    ax.plot(x, y, lw=1.1, color=INK)
     ax.set_xlim(x[0], x[-1])
     ax.margins(y=0.13)
     if lines:
         focus = (clean or lines)[len(clean or lines) // 2]
-        ax.axvline(focus.center_nm, color=CORAL, lw=1.7)
-        ax.plot(focus.center_nm, focus.baseline_db - focus.extinction_db, "o", color=CORAL, ms=7)
+        ax.axvline(focus.center_nm, color=ACCENT, lw=1.2, ls=":")
+        ax.plot(focus.center_nm, focus.baseline_db - focus.extinction_db, "o", color=ACCENT, ms=7)
         flag = "   /   review" if focus.flags else ""
         left = _axes(
             fig,
@@ -145,7 +159,7 @@ def plot_overview(path, x, y, report, synthetic):
             right = _axes(fig, rect, "Loaded Q by resonance", "Wavelength (nm)", "Loaded Q")
             right.plot([r.center_nm for r in lines], [r.loaded_q for r in lines], color=GRID, lw=2)
             for line in lines:
-                color = CORAL if line.flags else TEAL
+                color = ACCENT if line.flags or line is focus else INK
                 right.plot(
                     line.center_nm, line.loaded_q, "x" if line.flags else "o", color=color, ms=7
                 )
@@ -162,7 +176,7 @@ def plot_overview(path, x, y, report, synthetic):
     fig.text(
         0.053,
         0.018,
-        f"{len(report.rejected)} rejected    /    {len(lines) - len(clean)} flagged    /    "
+        f"{len(report.rejected)} rejected, {len(lines) - len(clean)} flagged.    "
         "Group index assumes consecutive modes of a single family.",
         color=MUTED,
         size=10,
@@ -173,8 +187,8 @@ def plot_overview(path, x, y, report, synthetic):
 def plot_pages(path, x, y, report, synthetic):
     with PdfPages(path) as pdf:
         for number, line in enumerate(report.resonances, start=1):
-            label = "SYNTHETIC" if synthetic else "THROUGH PORT"
-            fig = _sheet(f"{label}    /    LINE {number:02d} OF {len(report.resonances):02d}")
+            label = "Synthetic scan" if synthetic else "Through-port scan"
+            fig = _sheet(f"{label}, resonance {number} of {len(report.resonances)}")
             _metrics(
                 fig,
                 [
@@ -192,12 +206,21 @@ def plot_pages(path, x, y, report, synthetic):
                 "Offset from center (pm)",
                 "Power (dB)",
             )
-            ax.plot((xx - line.center_nm) * 1000, yy, "o", color=TEAL, ms=4)
-            ax.plot((fine - line.center_nm) * 1000, line.predict_db(fine), color=CORAL, lw=1.5)
+            ax.plot(
+                (xx - line.center_nm) * 1000,
+                yy,
+                "o",
+                color=INK,
+                ms=4,
+                mec=PAPER,
+                mew=0.45,
+                zorder=3,
+            )
+            ax.plot((fine - line.center_nm) * 1000, line.predict_db(fine), color=ACCENT, lw=2)
             lower = _axes(
                 fig,
                 [0.105, 0.13, 0.838, 0.15],
-                f"All residuals    /    RMS of inliers {line.inlier_rms_db:.4g} dB",
+                f"All residuals, inlier RMS {line.inlier_rms_db:.4g} dB",
                 "Offset from center (pm)",
                 "Residual (dB)",
             )
@@ -206,8 +229,8 @@ def plot_pages(path, x, y, report, synthetic):
             fig.text(
                 0.055,
                 0.024,
-                f"{line.excluded} of {line.samples} samples excluded    /    {flags}",
-                color=CORAL if line.flags else MUTED,
+                f"{line.excluded} of {line.samples} samples excluded.    {flags}",
+                color=ACCENT if line.flags else MUTED,
                 size=10,
             )
             pdf.savefig(fig)

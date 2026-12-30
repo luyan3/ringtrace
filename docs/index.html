@@ -3,142 +3,165 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102f42">
-  <meta name="description" content="Inspect seven synthetic silicon microring resonances, loaded Q, linewidth and fit residuals from RingTrace.">
-  <title>RingTrace · Silicon microring spectrum</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' stroke='%23007d75' stroke-width='4' fill='none'%3E%3Ccircle cx='20' cy='16' r='13'/%3E%3Cpath d='M1 36h38'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#e2f2e9">
+  <meta name="description" content="Explore a simulated silicon microring sweep. Inspect the loaded Q, linewidth and residuals of each of seven resonances.">
+  <title>RingTrace | Silicon microring spectrum</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Ccircle cx='21' cy='18' r='15' fill='none' stroke='%23133f3e' stroke-width='4'/%3E%3Cpath d='M0 39H42' stroke='%23a51e51' stroke-width='4'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="viewer.css">
   <script defer src="demo-data.js"></script>
   <script defer src="viewer.js"></script>
 </head>
-<body>
+<body id="top">
   <header>
-    <div class="wrap top">
-      <a class="brand" href="#top" id="top">
-        <svg width="39" height="39" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.7" aria-hidden="true">
-          <circle cx="20" cy="16" r="13"/><path d="M2 36h36" stroke-linecap="round"/>
+    <div class="wrap mast">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 66 51" width="58" height="45" fill="none" aria-hidden="true">
+          <circle cx="33" cy="21" r="18.5" stroke="currentColor" stroke-width="4"/>
+          <path d="M1 46H65" stroke="var(--rose)" stroke-width="4"/>
+          <path d="M33 2.5a18.5 18.5 0 0 1 0 37" stroke="var(--rose)" stroke-width="4" />
         </svg>
         RingTrace
       </a>
+      <div class="subject">
+        <h1 data-zh="硅光微环透射谱">Silicon microring spectrum</h1>
+        <p data-zh="模拟扫描，微环半径 15 µm，步长 2 pm">Synthetic scan, 15 µm radius, 2 pm steps</p>
+      </div>
       <nav>
-        <a href="#run" class="install" data-zh="安装">Install</a>
-        <a href="https://github.com/luyan3/ringtrace" class="source">GitHub ↗</a>
-        <div class="segment" role="group" aria-label="Language / 语言">
-          <button lang="en" id="en" aria-pressed="true">EN</button>
-          <button lang="zh-CN" id="zh" aria-pressed="false">中文</button>
+        <a href="#compare" data-zh="对照表">Compare</a>
+        <a href="#run" data-zh="安装">Install</a>
+        <a href="https://github.com/luyan3/ringtrace">GitHub</a>
+        <div role="group" aria-label="Language / 语言">
+          <button id="en" lang="en" aria-pressed="true">EN</button>
+          <button id="zh" lang="zh-CN" aria-pressed="false">中文</button>
         </div>
       </nav>
     </div>
   </header>
 
-  <noscript>This interactive report requires JavaScript. <a href="demo.png">Open the static report</a></noscript>
-  <main class="wrap">
-    <div class="intro">
-      <div>
-        <div class="title">
-          <h1 data-zh="硅光微环透射谱">Silicon microring spectrum</h1>
-          <span class="tag" data-zh="模拟数据">Synthetic data</span>
+  <div class="wrap" id="waiting" role="status">
+    <p>Reading the simulated scan…　正在读取模拟光谱…</p>
+    <noscript>For the interactive plots, enable JavaScript.　启用 JavaScript 可查看交互图。</noscript>
+    <a href="demo.png">Static report · 静态报告</a>
+  </div>
+  <main>
+    <figure class="sweep" data-picture aria-labelledby="scan-title">
+      <div class="wrap">
+        <figcaption>
+          <h2 id="scan-title" data-zh="直通端功率 (dB)">Through-port power (dB)</h2>
+          <span data-zh="点选谐振谷，查看下方的放大图">Select a dip to see it enlarged below</span>
+        </figcaption>
+        <div id="scan">
+          <svg id="overview" role="img" aria-label="Synthetic scan, 1528 to 1572 nm" viewBox="0 0 1180 190"></svg>
+          <div id="choices" role="group"></div>
         </div>
-        <p data-zh="选择一个谐振谷，查看 Python 拟合得到的加载 Q 值、线宽和残差。">Select a dip to inspect its loaded Q, linewidth and residuals from the Python fit.</p>
+        <div class="sweep-foot">
+          <span data-zh="真空波长 (nm)">Vacuum wavelength (nm)</span>
+          <span id="sample-count" data-zh="共 22,001 点">22,001 samples</span>
+          <span id="selection"></span>
+        </div>
       </div>
-      <div class="run-info">
-        <div data-zh="全通微环 · 半径 15 µm">All-pass ring · 15 µm radius</div>
-        <div data-zh="22,001 个采样点 · 步长 2 pm">22,001 samples · 2 pm step</div>
-      </div>
-    </div>
+    </figure>
 
-    <section class="sweep" aria-labelledby="sweep-heading">
-      <div class="sweep-top">
-        <h2 id="sweep-heading" data-zh="直通端功率 (dB)">Through-port power (dB)</h2>
-        <div class="pair">
-          <div><span data-zh="间距中位数">Median spacing</span> <b id="spacing"></b></div>
-          <div><span data-zh="群折射率中位数">Median group index</span> <b id="group"></b></div>
-        </div>
+    <div class="wrap">
+      <div id="focus">
+        <svg id="beam" aria-hidden="true" viewBox="0 0 1180 44"></svg>
+        <figure id="detail" data-picture aria-labelledby="fit-heading">
+          <figcaption>
+            <h2 id="fit-heading" data-zh="谐振谷拟合">Resonance fit</h2>
+            <div id="units" role="group">
+              <button id="db" aria-pressed="true">dB</button>
+              <button id="normalized" aria-pressed="false" data-zh="归一化功率">Normalized power</button>
+            </div>
+          </figcaption>
+          <div class="graph">
+            <svg id="fit" role="img" viewBox="0 0 730 250" aria-label="Lorentzian fit"></svg>
+            <div class="subhead">
+              <h3 id="res-title" data-zh="残差 (dB)">Residuals (dB)</h3>
+              <span id="rms-note"></span>
+            </div>
+            <svg id="residuals" role="img" viewBox="0 0 730 100" aria-label="Residuals in dB"></svg>
+            <input id="probe" type="range" min="0" max="144" step="1" value="73">
+            <div id="cursor" hidden></div>
+            <output for="probe" id="tooltip" hidden></output>
+          </div>
+          <div class="footnote">
+            <span data-zh="相对谐振中心的波长偏移 (pm)">Wavelength offset from center (pm)</span>
+            <span data-zh="采样间隔 2 pm">Sampled every 2 pm</span>
+          </div>
+        </figure>
+        <section class="result" aria-labelledby="center">
+          <div class="pick">
+            <span id="index"></span>
+            <div>
+              <button id="prev"><svg viewBox="0 0 32 20" width="30" height="19" aria-hidden="true"><path d="M12 2L3 10L12 18M3 10H30"/></svg></button>
+              <button id="next"><svg viewBox="0 0 32 20" width="30" height="19" aria-hidden="true"><path d="M20 2L29 10L20 18M29 10H2"/></svg></button>
+            </div>
+          </div>
+          <h2 id="center" aria-live="polite" aria-atomic="true">1550.00001 nm</h2>
+          <div class="q">
+            <span data-zh="加载 Q 值">Loaded Q</span>
+            <b id="quality"></b>
+            <span id="uncertainty"></span>
+          </div>
+          <dl>
+            <div><dt data-zh="线宽">Linewidth</dt><dd id="width"></dd></div>
+            <div><dt data-zh="消光比">Extinction</dt><dd id="depth"></dd></div>
+            <div><dt data-zh="残差均方根">Residual RMS</dt><dd id="rms"></dd></div>
+            <div><dt data-zh="中心波长标准误">Center standard error</dt><dd id="center-error"></dd></div>
+            <div><dt data-zh="保留采样点">Samples retained</dt><dd id="retained"></dd></div>
+            <div><dt data-zh="拟合检查">Fit check</dt><dd id="status"></dd></div>
+          </dl>
+          <button class="download" id="csv">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M10 1V12M5 7L10 12L15 7M3 13V17H17V13"/>
+            </svg>
+            <span data-zh="下载该谐振谷的 CSV">Download this fit as CSV</span>
+          </button>
+        </section>
       </div>
-      <div class="scan" id="scan">
-        <svg id="overview" role="img"></svg>
-        <div id="choices" role="group"></div>
-      </div>
-      <div class="caption" data-zh="真空波长 (nm)">Vacuum wavelength (nm)</div>
-    </section>
 
-    <div class="workspace">
-      <section class="metrics card" aria-labelledby="center">
-        <div class="line-select">
-          <div aria-live="polite" aria-atomic="true">
-            <div class="eyebrow" id="index"></div>
-            <h2 id="center"></h2>
-          </div>
-          <div class="arrows">
-            <button id="prev">←</button><button id="next">→</button>
-          </div>
+      <section id="compare" aria-labelledby="compare-title">
+        <div>
+          <h2 id="compare-title" data-zh="七个谐振谷">Seven resonances</h2>
+          <p id="trend"></p>
+          <dl>
+            <div><dt data-zh="频率间距中位数">Median spacing</dt><dd id="spacing"></dd></div>
+            <div><dt data-zh="群折射率中位数">Median group index</dt><dd id="group"></dd></div>
+          </dl>
+          <button id="json" data-zh="下载完整分析结果 JSON">Download analysis JSON</button>
         </div>
-        <div class="q-block">
-          <span data-zh="加载 Q 值">Loaded Q</span>
-          <span class="status" id="status"></span>
-          <div class="q-number"><b id="quality"></b><span id="uncertainty"></span></div>
-        </div>
-        <dl>
-          <div><dt data-zh="线宽">Linewidth</dt><dd id="width"></dd></div>
-          <div><dt data-zh="消光比">Extinction</dt><dd id="depth"></dd></div>
-          <div><dt data-zh="残差均方根">Residual RMS</dt><dd id="rms"></dd></div>
-          <div><dt data-zh="中心波长标准误">Center standard error</dt><dd id="center-error"></dd></div>
-          <div><dt data-zh="保留采样点">Samples retained</dt><dd id="retained"></dd></div>
-        </dl>
-        <button class="download" id="csv">
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 2v10 M5 7l5 5 5-5 M3 13v4h14v-4"/>
-          </svg>
-          <span data-zh="下载当前谐振谷拟合数据 CSV">Download this fit as CSV</span>
-        </button>
+        <table>
+          <caption data-zh="选择中心波长，返回对应拟合窗口。" >Choose a wavelength to return to its fit.</caption>
+          <thead><tr>
+            <th scope="col" data-zh="中心 (nm)">Center (nm)</th>
+            <th scope="col" data-zh="线宽 (pm)">Width (pm)</th>
+            <th scope="col" data-zh="消光比 (dB)">Extinction (dB)</th>
+            <th scope="col" data-zh="加载 Q 值">Loaded Q</th>
+          </tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
       </section>
-
-      <section class="plots card" aria-labelledby="fit-heading">
-        <div class="plot-title">
-          <h2 id="fit-heading" data-zh="局部拟合">Local fit</h2>
-          <div class="segment" id="units" role="group">
-            <button id="db" aria-pressed="true">dB</button>
-            <button id="normalized" aria-pressed="false" data-zh="归一化功率">Normalized power</button>
+      <details class="notes">
+        <summary data-zh="读图与模型假设">Reading the plots</summary>
+        <div class="columns">
+          <p data-zh="这条模拟谱来自半径 15 µm 的全通微环，随机种子为 7。模拟中加入了弯曲基线、波纹、噪声和尖峰。总谱保留各区间的极值，放大图显示拟合窗口内的所有采样点。网页读取 Python 已算好的结果。">The simulated 15 µm radius all-pass ring uses seed 7. The scan includes a curved baseline, ripple, noise and spikes. The overview preserves extrema within bins. The detail shows every sample in the fitted window. Python computed the fits before export.</p>
+          <p data-zh="拟合在光频域进行，采用洛伦兹线形和局部线性 dB 基线。线宽取归一化线性功率下降量的一半处两点间距。残差为采样值减拟合值，单位均为 dB。加载 Q 值后的 ± 表示一个局部拟合标准误，不含校准误差和模型偏差。">The frequency-domain fit uses a Lorentzian dip with a linear dB baseline. Linewidth spans half the normalized linear power deficit. Residuals equal sample minus fit in dB. The ± value gives one local fit standard error in Q, excluding calibration and model bias.</p>
+          <p data-zh="设定的群折射率为 4.15。由环长和相邻频率间距估算群折射率时，需确认两个谐振谷属于同一模式族的连续阶次。实际测量中，即使软件未标记异常，也要核查模式归属和线形。">The simulation sets the group index to 4.15. Its estimate uses the round-trip length and frequency spacing between consecutive orders in one mode family. Check the mode family and line shape in measured data even if the software flags no problems.</p>
+        </div>
+      </details>
+      <section id="run">
+        <div>
+          <h2 data-zh="用 Python 分析光谱">Analyze a scan in Python</h2>
+          <p data-zh="在仓库目录下用 Python 3.10 或更高版本运行示例。">Run this example from the repository with Python 3.10 or later.</p>
+          <div class="links">
+            <a href="https://github.com/luyan3/ringtrace#try-the-synthetic-chip" id="guide" data-zh="安装与使用指南">Installation guide</a>
+            <a href="demo.png" data-zh="静态报告">Static report</a>
           </div>
         </div>
-        <div class="legend">
-          <span class="dots" data-zh="模拟采样">Samples</span>
-          <span class="line" data-zh="洛伦兹拟合">Lorentzian fit</span>
-          <span class="bar" data-zh="半深全宽">FWHM</span>
-        </div>
-        <div class="graph">
-          <svg id="fit" role="img"></svg>
-          <h3 data-zh="残差 (dB)">Residuals (dB)</h3>
-          <svg id="residuals" role="img"></svg>
-          <div id="cursor" hidden></div>
-          <div id="tooltip" hidden></div>
-        </div>
-        <div class="caption" data-zh="相对谐振中心的波长偏移 (pm)">Wavelength offset from center (pm)</div>
-      </section>
-    </div>
-
-    <details class="card notes">
-      <summary data-zh="数据来源与模型假设">Data and model assumptions</summary>
-      <div class="columns">
-        <p data-zh="此页展示半径 15 µm 的全通环模拟扫描结果，步长 2 pm，固定随机种子 7。模拟叠加弯曲基线、波纹、噪声和尖峰。总览图保留各区间极值，局部图显示窗口内全部采样点。浏览器只负责展示 Python 导出的拟合结果。">The simulated 15 µm radius all-pass ring uses a 2 pm step and seed 7, with baseline curvature, ripple, noise and spikes. The overview preserves extrema within bins. The local plots show every sample in the selected window. Python computed the fits before export.</p>
-        <p data-zh="在光频域拟合带局部线性 dB 基线的洛伦兹凹陷。线宽按归一化线性功率下降量的一半定义。残差等于采样值减拟合值。Q 值后的 ± 表示局部拟合的一个标准误，不包含仪器校准和模型偏差。">The frequency-domain fit uses a Lorentzian dip and a linear dB baseline. FWHM spans half the normalized linear power deficit. Residuals equal sample minus fit. The ± value is one local fit standard error in Q, excluding calibration and model bias.</p>
-        <p data-zh="群折射率由完整环长与相邻频率间距估算，前提是两条线属于同一模式族的连续阶次。本例设定群折射率为 4.15。无标记仅表示通过软件筛查，真实测量还需检查模式归属和线形。">The group index estimate uses the round-trip length and adjacent frequency spacing, assuming consecutive orders in a single family. The simulation sets the group index to 4.15. A clean fit passes software checks. Measured spectra still need mode and line-shape review.</p>
-      </div>
-    </details>
-
-    <section class="run" id="run">
-      <div>
-        <h2 data-zh="在本地运行 RingTrace">Run RingTrace locally</h2>
-        <p data-zh="在下载的仓库目录运行以下命令，需 Python 3.10 或以上版本。">Run these commands in the downloaded repository with Python 3.10 or later.</p>
-        <div class="links">
-          <a href="https://github.com/luyan3/ringtrace#try-the-synthetic-chip" id="guide" data-zh="安装与使用指南 ↗">Installation guide ↗</a>
-          <a href="demo.png" data-zh="静态报告">Static report</a>
-          <button id="json" data-zh="下载分析 JSON">Analysis JSON ↓</button>
-        </div>
-      </div>
-      <pre><code>python -m pip install .
+        <pre><code>python -m pip install .
 ringtrace demo -o demo --pdf</code></pre>
-    </section>
+      </section>
+    </div>
   </main>
 </body>
 </html>

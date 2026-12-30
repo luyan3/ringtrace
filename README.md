@@ -1,12 +1,19 @@
 # RingTrace
 
-**[Inspect the interactive demo · 逐峰查看模拟光谱](https://luyan3.github.io/ringtrace/)**
+[Explore the simulated spectrum](https://luyan3.github.io/ringtrace/) | [中文版](https://luyan3.github.io/ringtrace/?lang=zh) | [中文使用指南](docs/zh-CN.md)
 
-**Measure loaded Q from a silicon microring sweep.** Start with a through-port CSV and inspect each fit, its residuals and the spacings between resonances. Runs locally from Python or the command line.
+RingTrace fits the dips in a silicon microring transmission scan. Give it a through-port CSV and it reports each resonance's wavelength, linewidth, loaded Q and extinction. With a known round-trip length, it can also estimate group index from adjacent frequency spacings.
 
-硅光微环透射谱分析工具。从 CSV 提取谐振波长、线宽、加载 Q 值和相邻模间距，给定环长可估算群折射率。[中文使用指南](docs/zh-CN.md)
+In the simulated scan below, the first dip is 26.85 pm wide and the last is 38.29 pm wide. Their loaded Q values are **57,051** and **40,970**. Select the dips to inspect the samples that determine those widths.
 
-![RingTrace example with seven synthetic resonances, one normalized power fit and loaded Q versus wavelength](docs/demo.png)
+[![RingTrace showing the selected 1550 nm resonance, its fitted width and the residuals from the synthetic scan](docs/viewer.png)](https://luyan3.github.io/ringtrace/)
+
+## Read the interactive report
+
+- Select a dip on the upper trace or use the arrow keys on a numbered marker. The shaded wedge connects the selected interval to the enlarged fit. Choose a wavelength in **Compare** to return to that line.
+- Switch to **Normalized power** to see where the fitted power deficit falls to half its maximum. The two marks give the same linewidth on both scales. Residuals always use dB.
+- Tap a sample or move over the fit. With the plot focused, press the left and right arrow keys to step through the samples. Home and End jump to the first and last. Escape clears the readout.
+- Download the selected window's samples and predictions as CSV, or the complete analysis as JSON below the comparison. Python computed these fits in advance. The viewer also works offline from [docs/index.html](docs/index.html).
 
 ## Try the synthetic chip
 
@@ -17,9 +24,9 @@ python -m pip install .
 ringtrace demo -o demo --pdf
 ```
 
-Open [the overview](docs/demo.png) or your newly generated `demo/report.png`. The demo simulates a 15 µm radius all-pass ring with a known group index of 4.15. The 2 pm sweep includes a curved baseline, weak ripple, Gaussian noise in dB and isolated spikes. The default seed gives seven fitted resonances, median loaded Q around **48,000** and median mode spacing around **766.48 GHz**. All data in this example are synthetic.
+Open [the static report](docs/demo.png) or the newly generated `demo/report.png`. The demo simulates a 15 µm radius all-pass ring with a known group index of 4.15. The 2 pm sweep includes a curved baseline, weak ripple, Gaussian noise in dB and isolated spikes. The default seed gives seven fitted resonances, median loaded Q around **48,000** and median mode spacing around **766.48 GHz**. All data in this example are synthetic.
 
-Open [docs/index.html](docs/index.html) locally to inspect the seven fitted lines and their residuals. To regenerate the viewer data from the demo above, run `python examples/pages_data.py demo` from the repository root. The browser displays precomputed results. Fit new measurements with Python.
+To regenerate the viewer data from the default simulation, run `python examples/pages_data.py demo` from the repository root. For measured spectra, use the Python commands below.
 
 ## Bring a scan
 
