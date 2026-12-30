@@ -15,6 +15,8 @@ In the simulated scan below, the first dip is 26.85 pm wide and the last is 38.2
 - Tap a sample or move over the fit. With the plot focused, press the left and right arrow keys to step through the samples. Home and End jump to the first and last. Escape clears the readout.
 - Download the selected window's samples and predictions as CSV, or the complete analysis as JSON below the comparison. Python computed these fits in advance. The viewer also works offline from [docs/index.html](docs/index.html).
 
+[Can residuals reveal two unresolved notches?](https://github.com/luyan3/ringtrace/issues/1) · 拟合没有警告，残差能提示两条谱线重叠吗？
+
 ## Try the synthetic chip
 
 From the repository root, in a Python 3.10+ environment, run
