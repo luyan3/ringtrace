@@ -149,3 +149,7 @@ These figures describe repeatability under the chosen noise model. Experimental 
 
 * Bogaerts et al., [Silicon microring resonators](https://doi.org/10.1002/lpor.201100017), *Laser & Photonics Reviews* 6, 47–73 (2012). All-pass response, linewidth, FSR and group index.
 * McKinnon et al., [Extracting coupling and loss coefficients from a ring resonator](https://doi.org/10.1364/OE.17.018971), *Optics Express* 17 (2009). Ambiguities in assigning coupling and round-trip loss.
+
+## License
+
+[MIT](LICENSE) © 2026 luyan3.
