@@ -133,6 +133,10 @@ The symmetric single-line model works best for isolated, well-resolved dips. Avo
 
 For example, three fitted lines with spacings of 766 and 1,532 GHz might include a missed mode. Both intervals remain visible in `spacing.csv`, with group indices blank. The batch summary retains loaded Q for clean lines and withholds both spacing and group-index medians. These checks cannot detect every missed mode, especially if every other resonance is absent.
 
+## Compare with a waveguide mode solver
+
+The [FEMwell example](examples/femwell) generates a synthetic through-port spectrum from a silicon strip mode sweep. Six fitted intervals give group indices within 0.000001 of the local finite differences on the same mesh. Refining that mesh shifts the 1550 nm result by about 0.0021.
+
 ## Reproduce the checks
 
 ```sh

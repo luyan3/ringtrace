@@ -1,0 +1,8 @@
+femwell==0.1.12
+meshwell==1.3.8
+gmsh==4.13.1
+scikit-fem==11.0.0
+matplotlib==3.10.3
+numpy==2.2.6
+scipy==1.15.3
+threadpoolctl==3.6.0
